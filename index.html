@@ -55,11 +55,20 @@ th,td{padding:9px 5px;text-align:center;border-bottom:1px solid var(--bd);white-
 th{color:var(--mu);font-size:12px;font-weight:600}
 td:nth-child(2),th:nth-child(2){text-align:left;width:100%}
 td small,.pl small{color:var(--mu);font-size:11px;font-weight:500;margin-left:6px}
+td.pn{padding:7px 5px;line-height:1.25}
+.pn b{font-weight:700}
+.ps{display:flex;align-items:center;gap:7px;margin-top:2px;font-size:11px;color:var(--mu);font-weight:500}
+.frm{display:inline-flex;gap:3px}
+.frm i{width:8px;height:8px;border-radius:50%;background:var(--ac)}
+.frm i.l{background:transparent;box-shadow:inset 0 0 0 1.5px var(--mu);opacity:.55}
+.eq{color:var(--ac);font-weight:700}
+.pt{display:inline-block;min-width:34px;padding:3px 9px;border-radius:99px;background:var(--ac2);color:var(--ac);font-weight:800;font-size:15px}
+tr.zone td{border-top:2px solid var(--bd)}
+td.dim{color:var(--mu)}
 tr.d-pl td:first-child{box-shadow:inset 4px 0 0 var(--pl)}
 tr.d-gd td:first-child{box-shadow:inset 4px 0 0 var(--gd)}
 tr.d-sv td:first-child{box-shadow:inset 4px 0 0 var(--sv)}
-tr td:first-child{font-weight:700}
-td.pts{font-weight:800;color:var(--ac)}
+tr td:first-child{font-weight:700;color:var(--mu)}
 .dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--ball);box-shadow:0 0 0 1.5px var(--ac);margin-right:6px}
 .legend{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:10px;font-size:12.5px;color:var(--mu)}
 .chip{display:inline-block;padding:1px 9px;border-radius:99px;border:1.5px solid currentColor;font-weight:700;font-size:12px;margin-right:4px}
@@ -116,7 +125,7 @@ footer{display:flex;align-items:center;justify-content:center;gap:10px;color:var
 <main id="v"></main>
 <footer><span class="bowi"></span>Game, set, match<span class="bowi"></span></footer>
 <script>
-var tab="Groups",timer=null,last="",admin=false,who="",armed=false,armGen=false;
+var PTS=3,tab="Groups",timer=null,last="",admin=false,who="",armed=false,armGen=false;
 function tabs(){return admin?["Groups","Fixtures","Divisions","Setup"]:["Groups","Fixtures","Divisions","Admin"]}
 var blank=function(){return{v:2,players:[],groups:[],matches:[],ko:{},tb:{},set:{shuffle:1}}};
 function norm(s){return s&&s.v===2&&s.groups&&s.matches?s:blank()}
@@ -141,11 +150,11 @@ function hasScores(){return S.matches.some(function(m){return m.sc})||Object.key
 
 /* ---- standings: wins, games difference, games won, then head-to-head ---- */
 function table(gi){var T={},H={};
- S.groups[gi].forEach(function(id){T[id]={id:id,P:0,W:0,L:0,GF:0,GA:0}});
+ S.groups[gi].forEach(function(id){T[id]={id:id,P:0,W:0,L:0,GF:0,GA:0,form:[]}});
  S.matches.forEach(function(m){if(m.g!==gi)return;var r=parse(m.sc);if(!r.done)return;
   var A=T[m.a],B=T[m.b];A.P++;B.P++;A.GF+=r.a;A.GA+=r.b;B.GF+=r.b;B.GA+=r.a;
-  var w=r.win==="a"?A:B,l=r.win==="a"?B:A;w.W++;l.L++;H[w.id+">"+l.id]=1});
- var rows=Object.keys(T).map(function(k){var r=T[k];r.D=r.GF-r.GA;r.key=r.W+"|"+r.D+"|"+r.GF;return r});
+  var w=r.win==="a"?A:B,l=r.win==="a"?B:A;w.W++;l.L++;w.form.push("W");l.form.push("L");H[w.id+">"+l.id]=1});
+ var rows=Object.keys(T).map(function(k){var r=T[k];r.D=r.GF-r.GA;r.Pts=r.W*PTS;r.key=r.W+"|"+r.D+"|"+r.GF;return r});
  var size={};rows.forEach(function(r){size[r.key]=(size[r.key]||0)+1});
  rows.sort(function(x,y){if(y.W!==x.W)return y.W-x.W;if(y.D!==x.D)return y.D-x.D;if(y.GF!==x.GF)return y.GF-x.GF;
   if(size[x.key]===2){if(H[x.id+">"+y.id])return -1;if(H[y.id+">"+x.id])return 1}
@@ -205,10 +214,11 @@ function tieNote(gi,rows){if(!complete(gi))return"";var t=rows.filter(function(r
  t.map(function(r){return'<button class="btn g sm" data-tb="'+r.id+'">'+esc(nm(r.id))+(S.tb[r.id]?' ✓':'')+'</button>'}).join("")+'<button class="btn g sm" data-tbclear="'+gi+'">Clear</button></div></div>'}
 function vGroups(){if(!S.groups.length)return'<div class="card note">'+(admin?'No groups yet. Open <b>Setup</b> and add your 10 players.':'The draw hasn’t been made yet. Check back soon.')+'</div>';
  return S.groups.map(function(_,gi){var rows=table(gi),L=String.fromCharCode(65+gi);
-  return'<div class="card"><h2>Group '+L+'</h2><div class="sc"><table><tr><th>#</th><th>Player</th><th>P</th><th>W</th><th>L</th><th>Games</th><th>+/−</th></tr>'+
-  rows.map(function(r,i){return'<tr class="'+(i<2?'d-pl':i<4?'d-gd':'d-sv')+'"><td>'+(i+1)+'</td><td>'+(i===0&&r.P>0?'<span class="dot"></span>':'')+esc(nm(r.id))+'<small>'+code(r.id)+'</small></td><td>'+r.P+'</td><td>'+r.W+'</td><td>'+r.L+'</td><td>'+r.GF+'-'+r.GA+'</td><td class="pts">'+(r.D>0?'+':'')+r.D+'</td></tr>'}).join("")+
+  return'<div class="card"><h2>Group '+L+'</h2><div class="sc"><table><tr><th>#</th><th>Player</th><th>P</th><th>W</th><th>L</th><th>Games</th><th>+/−</th><th>Pts</th></tr>'+
+  rows.map(function(r,i){var f=r.form.slice(-5).map(function(x){return'<i class="'+(x==="L"?'l':'')+'" title="'+(x==="W"?'Won':'Lost')+'"></i>'}).join("");
+   return'<tr class="'+(i<2?'d-pl':i<4?'d-gd':'d-sv')+(i===2||i===4?' zone':'')+'"><td>'+(i+1)+'</td><td class="pn"><div class="pn"><b>'+(i===0&&r.P>0?'<span class="dot"></span>':'')+esc(nm(r.id))+'</b>'+(r.unres&&complete(gi)?' <span class="eq" title="Level with another player">=</span>':'')+'</div><div class="ps"><span>'+code(r.id)+'</span>'+(f?'<span class="frm">'+f+'</span>':'')+'</div></td><td class="dim">'+r.P+'</td><td>'+r.W+'</td><td>'+r.L+'</td><td class="dim">'+r.GF+'-'+r.GA+'</td><td>'+(r.D>0?'+':'')+r.D+'</td><td><span class="pt">'+r.Pts+'</span></td></tr>'}).join("")+
   '</table></div>'+tieNote(gi,rows)+'<div class="legend"><span><span class="chip pl">Platinum</span>1st and 2nd</span><span><span class="chip gd">Gold</span>3rd and 4th</span><span><span class="chip sv">Silver</span>5th</span></div>'+
-  '<div class="note" style="margin-top:8px">'+played(gi)+' of 10 matches played. Ranked by wins, then games difference, then games won, then head-to-head.</div></div>'}).join("")}
+  '<div class="note" style="margin-top:8px">'+played(gi)+' of 10 matches played. 3 points for a win. Ranked by wins, then games difference, then games won, then head-to-head. Dots show the last five results, newest on the right.</div></div>'}).join("")}
 function vFix(){if(!S.matches.length)return'<div class="card note">'+(admin?'No fixtures yet. Open <b>Setup</b> and add your 10 players.':'Fixtures will appear once the draw is made.')+'</div>';
  var L=[];
  S.matches.forEach(function(m){L.push({day:m.day,w:m.w,c:m.c,id:m.id,a:{n:nm(m.a),id:m.a},b:{n:nm(m.b),id:m.b},sc:m.sc,tag:"Group "+String.fromCharCode(65+m.g),ready:true})});
