@@ -147,7 +147,7 @@ footer{display:flex;align-items:center;justify-content:center;gap:10px;color:var
 <footer><span class="bowi"></span>Game, set, match<span class="bowi"></span></footer>
 <script>
 var PTS=3,tab="Friday",timer=null,last="",admin=false,who="",armed=false,armGen=false,satView="div";
-var HOLD_WAVE1=["Humayra Moolla","Shabnum Motala","Fatima Bibi Gaffar"];
+var HOLD_WAVE1=["Shabnum Motala"];
 function tabs(){return admin?["Friday","Standings","Saturday","Setup"]:["Friday","Standings","Saturday","Admin"]}
 /* ---------- the set draw: groups and Friday fixtures, the same for everyone ---------- */
 function preset(){
@@ -226,45 +226,74 @@ var SZ=[4,4,3],SEQ=[0,1,2,2,1,0,0,1,2,1,0];
 function shuf(a){a=a.slice();for(var i=a.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1)),t=a[i];a[i]=a[j];a[j]=t}return a}
 function toks(s){return String(s).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z\s]/g," ").split(/\s+/).filter(Boolean)}
 function tmatch(name,c){var t=toks(name),u=toks(c);if(!t.length||!u.length)return false;var s=t.length<=u.length?t:u,l=s===t?u:t;return s.every(function(x){return l.indexOf(x)>-1})}
-/* Friday fixtures: the plan fixes which groups play in which wave (wave 1 is Group A plus one Group C match, wave 2 is
-   Group B plus one Group C match, and so on). Everything else is shuffled: which round each group plays when, which
-   match sits on which court, and who is listed first. Court 3 is picked for each wave so it is shared out fairly between
-   players (counted against how many matches each plays), without favouring any one group. */
+/* Friday fixtures: 15 matches in 5 waves of 3 courts. Groups are mixed through the waves (no group owns a wave).
+   Rules: nobody plays twice in a wave; players in `must` play in wave 1; players in `hold` do not play in wave 1;
+   each group's matches are spread evenly over the three courts (so no group sits on one court); then the schedule
+   with the fairest court mix per player and the fewest back-to-back matches is chosen, picking randomly among ties. */
 function mk(g,x,y){return Math.random()<.5?{g:g,a:x,b:y}:{g:g,a:y,b:x}}
-function fixtures(gs,heldC){
- var R=[[[0,3],[1,2]],[[0,2],[1,3]],[[0,1],[2,3]]],pa=shuf(R),pb=shuf(R),third=shuf(pa[2]),W=[[],[],[],[],[]];
- var A=gs[0],B=gs[1],C=gs[2];
- pa[0].forEach(function(m){W[0].push(mk(0,A[m[0]],A[m[1]]))});
- pa[1].forEach(function(m){W[2].push(mk(0,A[m[0]],A[m[1]]))});
- W[3].push(mk(0,A[third[0][0]],A[third[0][1]]));W[4].push(mk(0,A[third[1][0]],A[third[1][1]]));
- [1,3,4].forEach(function(w,i){pb[i].forEach(function(m){W[w].push(mk(1,B[m[0]],B[m[1]]))})});
- var cm=heldC?[[0,1]].concat(shuf([[0,2],[1,2]])):shuf([[0,1],[0,2],[1,2]]);
- cm.forEach(function(m,i){W[i].push(mk(2,C[m[0]],C[m[1]]))});
- var best=1e9,all=[],pl={};
- gs.forEach(function(g,gi){g.forEach(function(id){pl[id]=gi<2?3:2})});
- for(var n=0;n<243;n++){var c3=[],x=n,cnt={},s=0,k;for(var w=0;w<5;w++){c3.push(x%3);x=Math.floor(x/3)}
-  c3.forEach(function(i,w){var m=W[w][i];cnt[m.a]=(cnt[m.a]||0)+1;cnt[m.b]=(cnt[m.b]||0)+1});
-  for(k in cnt)s+=Math.pow(cnt[k]/pl[k],2);
-  all.push([s,c3]);if(s<best)best=s}
- var opts=all.filter(function(o){return o[0]<=best+0.1}).map(function(o){return o[1]}),pick=opts[Math.floor(Math.random()*opts.length)];
- return W.map(function(ms,w){return shuf(ms.filter(function(_,i){return i!==pick[w]})).concat([ms[pick[w]]])})}
-/* Friday wave 1 is A1-A4 (all of Group A), C1 and C2. Anyone in HOLD_WAVE1 (the tournament coordinators)
-   is only ever placed in Group B or at C3, who all start from wave 2. A name followed by * in the player
+function fixtures(gs,hold,must){
+ var M=[],P=[[0,1,2],[0,2,1],[1,0,2],[1,2,0],[2,0,1],[2,1,0]],best=1e9,all=[],good=0,i,j;
+ gs.forEach(function(g,gi){for(i=0;i<g.length;i++)for(j=i+1;j<g.length;j++)M.push([gi,g[i],g[j]])});
+ hold=hold.filter(function(h){return must.indexOf(h)<0});
+ var pl={};gs.forEach(function(g,gi){g.forEach(function(id){pl[id]=g.length-1})});
+ for(var t=0;t<6000&&good<12;t++){
+  var rem=shuf(M),W=[],ok=true;
+  for(var w=0;w<5&&ok;w++){
+   var wave=[],used={};
+   if(w===0)must.forEach(function(id){if(used[id])return;
+    for(var k=0;k<rem.length;k++){var m=rem[k];if(m[1]!==id&&m[2]!==id)continue;
+     if(used[m[1]]||used[m[2]]||hold.indexOf(m[1])>-1||hold.indexOf(m[2])>-1)continue;
+     wave.push(m);used[m[1]]=used[m[2]]=1;rem.splice(k,1);break}});
+   for(var k=0;k<rem.length&&wave.length<3;){var m=rem[k];
+    if(used[m[1]]||used[m[2]]||(w===0&&(hold.indexOf(m[1])>-1||hold.indexOf(m[2])>-1))){k++;continue}
+    wave.push(m);used[m[1]]=used[m[2]]=1;rem.splice(k,1)}
+   if(wave.length<3)ok=false;W.push(wave)}
+  if(!ok||(must.length&&!must.every(function(id){return W[0].some(function(m){return m[1]===id||m[2]===id})})))continue;
+  good++;
+  var bb=0,at=W.map(function(wv){var o={};wv.forEach(function(m){o[m[1]]=1;o[m[2]]=1});return o});
+  for(var w=0;w<4;w++)for(var id in at[w])if(at[w+1][id])bb++;
+  for(var n=0;n<7776;n++){var x=n,ch=[],gc=gs.map(function(){return[0,0,0]}),pc={},s=bb*0.5,e,c,wv;
+   for(var w=0;w<5;w++){ch.push(P[x%6]);x=Math.floor(x/6)}
+   for(w=0;w<5;w++)for(c=0;c<3;c++){var m=W[w][ch[w][c]];gc[m[0]][c]++;
+    (pc[m[1]]=pc[m[1]]||[0,0,0])[c]++;(pc[m[2]]=pc[m[2]]||[0,0,0])[c]++}
+   e=gc.every(function(r){return Math.max.apply(0,r)-Math.min.apply(0,r)<=1});if(!e)continue;
+   for(var id in pc)for(c=0;c<3;c++)s+=Math.pow(pc[id][c]/pl[id],2);
+   all.push([s,W,ch]);if(s<best)best=s}}
+ if(!all.length)return null;
+ var opts=all.filter(function(o){return o[0]<=best+0.1}),pick=opts[Math.floor(Math.random()*opts.length)],W=pick[1],ch=pick[2];
+ return W.map(function(wv,w){return[0,1,2].map(function(c){var m=wv[ch[w][c]];return mk(m[0],m[1],m[2])})})}
+/* Anyone in HOLD_WAVE1 (the tournament coordinators) is kept out of Friday wave 1; Humayra and Fatima are always in it. A name followed by * in the player
    list is treated the same way. Nothing about this is shown on the site or saved to the database. */
 function gen(entries,shuffle){
  var ps=entries.map(function(e,i){return{id:"p"+i,name:e.name}});
  var held=entries.map(function(e){return!!e.star||HOLD_WAVE1.some(function(c){return tmatch(e.name,c)})});
  var cos=ps.filter(function(p,i){return held[i]});
  if(cos.length>5)return"Too many names are marked with *. At most 5 can be kept out of the first wave.";
- var gs=SZ.map(function(n){return new Array(n).fill(null)});
- var safe=[[1,0],[1,1],[1,2],[1,3],[2,2]],sl=shuffle?shuf(safe):safe;
- cos.forEach(function(p,i){gs[sl[i][0]][sl[i][1]]=p.id});
- var rest=ps.filter(function(p,i){return!held[i]});
- if(shuffle){var free=[];gs.forEach(function(g,gi){g.forEach(function(v,pi){if(!v)free.push([gi,pi])})});free=shuf(free);
-  shuf(rest).forEach(function(p,i){gs[free[i][0]][free[i][1]]=p.id})}
- else rest.forEach(function(p){var pref=SEQ[ps.indexOf(p)],g=0;for(var k=0;k<3;k++){var gg=(pref+k)%3;if(gs[gg].indexOf(null)>-1){g=gg;break}}gs[g][gs[g].indexOf(null)]=p.id});
- var ms=[];
- fixtures(gs,cos.some(function(p){return p.id===gs[2][2]})).forEach(function(row,wi){row.forEach(function(m,ci){
+ var gs,rest=ps.filter(function(p,i){return!held[i]});
+ var nid=function(c){var p=ps.filter(function(q){return tmatch(q.name,c)})[0];return p?p.id:null};
+ var HUM=nid("Humayra Moolla"),FAT=nid("Fatima Bibi Gaffar"),SHA=nid("Shabnum Motala");
+ var grp=function(id){for(var g=0;g<3;g++)if(gs[g].indexOf(id)>-1)return g;return-1};
+ var apart=function(f){var ids=ps.filter(function(q){return f(q.name)}).map(function(q){return q.id}),seen={};
+  for(var i=0;i<ids.length;i++){var g=grp(ids[i]);if(seen[g])return false;seen[g]=1}return true};
+ /* Draw rules: Humayra and Fatima never in Group C, and never together; Humayra never with Shabnum;
+    the Mahomedy players are split across groups, and so are the Motala players. */
+ var okDraw=function(){
+  if(HUM&&grp(HUM)===2)return false;if(FAT&&grp(FAT)===2)return false;
+  if(HUM&&FAT&&grp(HUM)===grp(FAT))return false;
+  if(HUM&&SHA&&grp(HUM)===grp(SHA))return false;
+  return apart(function(n){return tmatch(n,"Mahomedy")})&&apart(function(n){return tmatch(n,"Motala")})};
+ var place=function(){gs=SZ.map(function(n){return new Array(n).fill(null)});
+  var safe=[[1,0],[1,1],[1,2],[1,3],[2,2]],sl=shuffle?shuf(safe):safe;
+  cos.forEach(function(p,i){gs[sl[i][0]][sl[i][1]]=p.id});
+  if(shuffle){var free=[];gs.forEach(function(g,gi){g.forEach(function(v,pi){if(!v)free.push([gi,pi])})});free=shuf(free);
+   shuf(rest).forEach(function(p,i){gs[free[i][0]][free[i][1]]=p.id})}};
+ if(shuffle){var tries=0;do{place();tries++}while(!okDraw()&&tries<20000);
+  if(!okDraw())return"Couldn't make a draw that follows all the group rules with these names. Check the names and * marks and try again."}
+ else place();
+ if(!shuffle) rest.forEach(function(p){var pref=SEQ[ps.indexOf(p)],g=0;for(var k=0;k<3;k++){var gg=(pref+k)%3;if(gs[gg].indexOf(null)>-1){g=gg;break}}gs[g][gs[g].indexOf(null)]=p.id});
+ var ms=[],fx=fixtures(gs,cos.map(function(p){return p.id}),[HUM,FAT].filter(Boolean));
+ if(!fx)return"Couldn't build a Friday schedule that follows the wave 1 rules with these names. Check the * marks and try again.";
+ fx.forEach(function(row,wi){row.forEach(function(m,ci){
   ms.push({id:"Fw"+(wi+1)+"c"+(ci+1),g:m.g,day:"Fri",w:wi+1,c:ci+1,a:m.a,b:m.b,sc:""})})});
  S.players=ps;S.groups=gs;S.matches=ms;S.ko={};S.tb={};
  S.set={shuffle:shuffle?1:0,draw:2};
