@@ -147,7 +147,7 @@ footer{display:flex;align-items:center;justify-content:center;gap:10px;color:var
 <footer><span class="bowi"></span>Game, set, match<span class="bowi"></span></footer>
 <script>
 var PTS=3,tab="Friday",timer=null,last="",admin=false,who="",armed=false,armGen=false,satView="div";
-var HOLD_WAVE1=["Shabnum Motala","Humayra Moolla","Fatima Bibi Gaffar"];
+var HOLD_WAVE1=["Humayra Moolla","Shabnum Motala","Fatima Bibi Gaffar"];
 function tabs(){return admin?["Friday","Standings","Saturday","Setup"]:["Friday","Standings","Saturday","Admin"]}
 /* ---------- the set draw: groups and Friday fixtures, the same for everyone ---------- */
 function preset(){
@@ -262,14 +262,14 @@ function fixtures(gs,hold,must){
  if(!all.length)return null;
  var opts=all.filter(function(o){return o[0]<=best+0.1}),pick=opts[Math.floor(Math.random()*opts.length)],W=pick[1],ch=pick[2];
  return W.map(function(wv,w){return[0,1,2].map(function(c){var m=wv[ch[w][c]];return mk(m[0],m[1],m[2])})})}
-/* Anyone in HOLD_WAVE1 (the tournament coordinators) is kept out of Friday wave 1; Humayra and Fatima are always in it. A name followed by * in the player
+/* Anyone in HOLD_WAVE1 (the tournament coordinators) is kept out of Friday wave 1; Everyone in that list (and anyone marked *) is kept out of it. A name followed by * in the player
    list is treated the same way. Nothing about this is shown on the site or saved to the database. */
 function gen(entries,shuffle){
  var ps=entries.map(function(e,i){return{id:"p"+i,name:e.name}});
  var held=entries.map(function(e){return!!e.star||HOLD_WAVE1.some(function(c){return tmatch(e.name,c)})});
  var cos=ps.filter(function(p,i){return held[i]});
  if(cos.length>5)return"Too many names are marked with *. At most 5 can be kept out of the first wave.";
- var gs,rest=ps.filter(function(p,i){return!held[i]});
+ var gs,rest=ps.slice();
  var nid=function(c){var p=ps.filter(function(q){return tmatch(q.name,c)})[0];return p?p.id:null};
  var HUM=nid("Humayra Moolla"),FAT=nid("Fatima Bibi Gaffar"),SHA=nid("Shabnum Motala");
  var grp=function(id){for(var g=0;g<3;g++)if(gs[g].indexOf(id)>-1)return g;return-1};
@@ -283,15 +283,13 @@ function gen(entries,shuffle){
   if(HUM&&SHA&&grp(HUM)===grp(SHA))return false;
   return apart(function(n){return tmatch(n,"Mahomedy")})&&apart(function(n){return tmatch(n,"Motala")})};
  var place=function(){gs=SZ.map(function(n){return new Array(n).fill(null)});
-  var safe=[[1,0],[1,1],[1,2],[1,3],[2,2]],sl=shuffle?shuf(safe):safe;
-  cos.forEach(function(p,i){gs[sl[i][0]][sl[i][1]]=p.id});
   if(shuffle){var free=[];gs.forEach(function(g,gi){g.forEach(function(v,pi){if(!v)free.push([gi,pi])})});free=shuf(free);
    shuf(rest).forEach(function(p,i){gs[free[i][0]][free[i][1]]=p.id})}};
  if(shuffle){var tries=0;do{place();tries++}while(!okDraw()&&tries<20000);
   if(!okDraw())return"Couldn't make a draw that follows all the group rules with these names. Check the names and * marks and try again."}
  else place();
  if(!shuffle) rest.forEach(function(p){var pref=SEQ[ps.indexOf(p)],g=0;for(var k=0;k<3;k++){var gg=(pref+k)%3;if(gs[gg].indexOf(null)>-1){g=gg;break}}gs[g][gs[g].indexOf(null)]=p.id});
- var ms=[],fx=fixtures(gs,cos.map(function(p){return p.id}),[HUM,FAT].filter(Boolean));
+ var ms=[],fx=fixtures(gs,cos.map(function(p){return p.id}),[]);
  if(!fx)return"Couldn't build a Friday schedule that follows the wave 1 rules with these names. Check the * marks and try again.";
  fx.forEach(function(row,wi){row.forEach(function(m,ci){
   ms.push({id:"Fw"+(wi+1)+"c"+(ci+1),g:m.g,day:"Fri",w:wi+1,c:ci+1,a:m.a,b:m.b,sc:""})})});
