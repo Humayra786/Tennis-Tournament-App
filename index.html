@@ -197,7 +197,6 @@ function allDone(){return S.matches.length===15&&nGroupDone()===15}
 function gDone(gi){return S.matches.filter(function(m){return m.g===gi&&parse(m.sc).done}).length}
 
 /* ---------- the plan from the tournament format ---------- */
-var FRI=[["A1-A4","A2-A3","C1-C2"],["B1-B4","B2-B3","C1-C3"],["A1-A3","A2-A4","C2-C3"],["B1-B3","B2-B4","A1-A2"],["B1-B2","B3-B4","A3-A4"]];
 var DIV=[
  {id:"plsf1",d:"Platinum",k:"pl",t:"Semi-final 1",s:"SF1",w:1,c:1,a:{seed:1},b:{seed:4}},
  {id:"gsf1",d:"Gold",k:"gd",t:"Semi-final 1",s:"SF1",w:1,c:2,a:{seed:5},b:{seed:8}},
@@ -217,6 +216,28 @@ var SZ=[4,4,3],SEQ=[0,1,2,2,1,0,0,1,2,1,0];
 function shuf(a){a=a.slice();for(var i=a.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1)),t=a[i];a[i]=a[j];a[j]=t}return a}
 function toks(s){return String(s).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z\s]/g," ").split(/\s+/).filter(Boolean)}
 function tmatch(name,c){var t=toks(name),u=toks(c);if(!t.length||!u.length)return false;var s=t.length<=u.length?t:u,l=s===t?u:t;return s.every(function(x){return l.indexOf(x)>-1})}
+/* Friday fixtures: the plan fixes which groups play in which wave (wave 1 is Group A plus one Group C match, wave 2 is
+   Group B plus one Group C match, and so on). Everything else is shuffled: which round each group plays when, which
+   match sits on which court, and who is listed first. Court 3 is picked for each wave so it is shared out fairly between
+   players (counted against how many matches each plays), without favouring any one group. */
+function mk(g,x,y){return Math.random()<.5?{g:g,a:x,b:y}:{g:g,a:y,b:x}}
+function fixtures(gs,heldC){
+ var R=[[[0,3],[1,2]],[[0,2],[1,3]],[[0,1],[2,3]]],pa=shuf(R),pb=shuf(R),third=shuf(pa[2]),W=[[],[],[],[],[]];
+ var A=gs[0],B=gs[1],C=gs[2];
+ pa[0].forEach(function(m){W[0].push(mk(0,A[m[0]],A[m[1]]))});
+ pa[1].forEach(function(m){W[2].push(mk(0,A[m[0]],A[m[1]]))});
+ W[3].push(mk(0,A[third[0][0]],A[third[0][1]]));W[4].push(mk(0,A[third[1][0]],A[third[1][1]]));
+ [1,3,4].forEach(function(w,i){pb[i].forEach(function(m){W[w].push(mk(1,B[m[0]],B[m[1]]))})});
+ var cm=heldC?[[0,1]].concat(shuf([[0,2],[1,2]])):shuf([[0,1],[0,2],[1,2]]);
+ cm.forEach(function(m,i){W[i].push(mk(2,C[m[0]],C[m[1]]))});
+ var best=1e9,all=[],pl={};
+ gs.forEach(function(g,gi){g.forEach(function(id){pl[id]=gi<2?3:2})});
+ for(var n=0;n<243;n++){var c3=[],x=n,cnt={},s=0,k;for(var w=0;w<5;w++){c3.push(x%3);x=Math.floor(x/3)}
+  c3.forEach(function(i,w){var m=W[w][i];cnt[m.a]=(cnt[m.a]||0)+1;cnt[m.b]=(cnt[m.b]||0)+1});
+  for(k in cnt)s+=Math.pow(cnt[k]/pl[k],2);
+  all.push([s,c3]);if(s<best)best=s}
+ var opts=all.filter(function(o){return o[0]<=best+0.1}).map(function(o){return o[1]}),pick=opts[Math.floor(Math.random()*opts.length)];
+ return W.map(function(ms,w){return shuf(ms.filter(function(_,i){return i!==pick[w]})).concat([ms[pick[w]]])})}
 /* Friday wave 1 is A1-A4 (all of Group A), C1 and C2. Anyone in HOLD_WAVE1 (the tournament coordinators)
    is only ever placed in Group B or at C3, who all start from wave 2. A name followed by * in the player
    list is treated the same way. Nothing about this is shown on the site or saved to the database. */
@@ -233,8 +254,8 @@ function gen(entries,shuffle){
   shuf(rest).forEach(function(p,i){gs[free[i][0]][free[i][1]]=p.id})}
  else rest.forEach(function(p){var pref=SEQ[ps.indexOf(p)],g=0;for(var k=0;k<3;k++){var gg=(pref+k)%3;if(gs[gg].indexOf(null)>-1){g=gg;break}}gs[g][gs[g].indexOf(null)]=p.id});
  var ms=[];
- FRI.forEach(function(row,wi){row.forEach(function(c,ci){var q=c.split("-"),g=q[0].charCodeAt(0)-65;
-  ms.push({id:"Fw"+(wi+1)+"c"+(ci+1),g:g,day:"Fri",w:wi+1,c:ci+1,a:gs[g][+q[0].slice(1)-1],b:gs[g][+q[1].slice(1)-1],sc:""})})});
+ fixtures(gs,cos.some(function(p){return p.id===gs[2][2]})).forEach(function(row,wi){row.forEach(function(m,ci){
+  ms.push({id:"Fw"+(wi+1)+"c"+(ci+1),g:m.g,day:"Fri",w:wi+1,c:ci+1,a:m.a,b:m.b,sc:""})})});
  S.players=ps;S.groups=gs;S.matches=ms;S.ko={};S.tb={};
  S.set={shuffle:shuffle?1:0};
  return null}
