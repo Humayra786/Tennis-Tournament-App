@@ -188,8 +188,8 @@ function save(){var j=JSON.stringify(S);last=j;try{localStorage.setItem("tt",j)}
  if(admin&&window.fbSave){clearTimeout(timer);timer=setTimeout(function(){window.fbSave(j)},300)}}
 
 /* ---------- scoring: one set to 6, tiebreak at 6-6 (entered as 7-6) ---------- */
-/* the finals are played to 10 games; every other match is a set to 6 */
-function isFinal(id){return/^(ko:)?(plf|gf|slf|brf)$/.test(id)}
+/* the Platinum final is played to 10 games; every other match is a set to 6 */
+function isFinal(id){return/^(ko:)?plf$/.test(id)}
 function pk(id){return parse(S.ko[id],isFinal(id))}
 function parse(sc,to10){sc=(sc||"").trim();if(!sc)return{empty:true,done:false,live:false,bad:false,win:null};
  var m=sc.match(/^(\d+)\s*[-:–]\s*(\d+)(?:\s*\(\s*(\d+)\s*\))?$/);if(!m)return{bad:true,done:false,live:false,win:null};
@@ -522,7 +522,7 @@ function vDivs(){if(!S.groups.length)return empty();
  if(!done)h+='<div class="card note" style="margin-top:12px">The divisions are set once all '+liveMs().length+' group matches are finished ('+nGroupDone()+' done so far). Until then the slots show seed numbers.</div>';
  h+=champs();
  h+='<div class="seg" style="margin-top:12px"><button data-sv="div" class="'+(satView==="div"?'on':'')+'">By division</button><button data-sv="wave" class="'+(satView==="wave"?'on':'')+'">By wave</button></div>';
- if(admin)h+='<div class="note" style="margin-bottom:10px">Scores work the same as the group stage: <b>6-4</b>, or <b>7-6</b> for a tiebreak. <b>Finals are first to 10 games</b>, like <b>10-7</b>.</div>';
+ if(admin)h+='<div class="note" style="margin-bottom:10px">Scores work the same as the group stage: <b>6-4</b>, or <b>7-6</b> for a tiebreak. <b>The Platinum final is first to 10 games</b>, like <b>10-7</b>.</div>';
  h+=whoCard();
  if(satView==="wave"){var s="",any=false;
   for(var w=1;w<=maxW;w++){var rows=D.filter(function(d){return d.w===w}).sort(function(a,b){return a.c-b.c}).map(function(d){return dRow(d,true)}).join("");if(!rows)continue;s+='<h3 style="'+(any?'':'margin-top:0')+'">Wave '+(gw+w)+'</h3>'+rows;any=true}
@@ -591,7 +591,7 @@ function exportDoc(){if(!S.groups.length)return;
  B.push(gtab(1,fw));
  if(gw>fw){B.push(h2(D2()+": group stage (continued)",true));B.push(gtab(fw+1,gw))}
  B.push(h2(D2()+": divisions",gw>fw?false:true));
- B.push(wp("All "+N+" players are ranked after the group stage by win percentage, then average games difference per match, then average games won per match. Seeds 1 to 4 play Platinum and 5 to 8 play Gold, each with semi-finals and a final. "+(bigDraw()?"Seeds 9 to 12 play Silver (semi-finals and a final)"+(dv("brf")?" and seeds 13 and 14 play a single Bronze final.":N===13?". Seeds 12 and 13 play off for the last Silver semi-final place.":"."):"Seeds 9 to "+N+" play Silver, a round robin.")+" Finals are first to 10 games."+((S.away||[]).length?" Not playing the divisions, placed at the bottom: "+awayNames()+".":""),{sz:20,color:"86566D",after:100}));
+ B.push(wp("All "+N+" players are ranked after the group stage by win percentage, then average games difference per match, then average games won per match. Seeds 1 to 4 play Platinum and 5 to 8 play Gold, each with semi-finals and a final. "+(bigDraw()?"Seeds 9 to 12 play Silver (semi-finals and a final)"+(dv("brf")?" and seeds 13 and 14 play a single Bronze final.":N===13?". Seeds 12 and 13 play off for the last Silver semi-final place.":"."):"Seeds 9 to "+N+" play Silver, a round robin.")+" The Platinum final is first to 10 games."+((S.away||[]).length?" Not playing the divisions, placed at the bottom: "+awayNames()+".":""),{sz:20,color:"86566D",after:100}));
  var maxW=Math.max.apply(null,D.map(function(d){return d.w})),sa=[];
  for(var w=1;w<=maxW;w++){var row=[[{t:"Wave "+(gw+w),b:1}]];
   [1,2,3].forEach(function(c){var d=D.find(function(x){return x.w===w&&x.c===c});
