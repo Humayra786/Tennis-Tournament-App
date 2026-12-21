@@ -188,9 +188,14 @@ function save(){var j=JSON.stringify(S);last=j;try{localStorage.setItem("tt",j)}
  if(admin&&window.fbSave){clearTimeout(timer);timer=setTimeout(function(){window.fbSave(j)},300)}}
 
 /* ---------- scoring: one set to 6, tiebreak at 6-6 (entered as 7-6) ---------- */
-function parse(sc){sc=(sc||"").trim();if(!sc)return{empty:true,done:false,live:false,bad:false,win:null};
+/* the finals are played to 10 games; every other match is a set to 6 */
+function isFinal(id){return/^(ko:)?(plf|gf|slf|brf)$/.test(id)}
+function pk(id){return parse(S.ko[id],isFinal(id))}
+function parse(sc,to10){sc=(sc||"").trim();if(!sc)return{empty:true,done:false,live:false,bad:false,win:null};
  var m=sc.match(/^(\d+)\s*[-:–]\s*(\d+)(?:\s*\(\s*(\d+)\s*\))?$/);if(!m)return{bad:true,done:false,live:false,win:null};
  var a=+m[1],b=+m[2],hi=Math.max(a,b),lo=Math.min(a,b);
+ if(to10){if(hi===10&&lo<10)return{a:a,b:b,tb:m[3]||"",done:true,live:false,bad:false,win:a>b?"a":"b"};
+  return hi<10?{a:a,b:b,tb:"",done:false,live:true,bad:false,win:null}:{bad:true,done:false,live:false,win:null}}
  var fin=(hi===6&&lo<=4)||(hi===7&&(lo===5||lo===6));
  var ok=hi<=7&&!(hi===7&&lo<5)&&!(a===7&&b===7);
  if(fin)return{a:a,b:b,tb:m[3]||"",done:true,live:false,bad:false,win:a>b?"a":"b"};
@@ -433,10 +438,10 @@ function seedN(r){return r.seed||(r.sil?8+r.sil:r.bro?12+r.bro:0)}
 function side(ref){var n=seedN(ref);
  if(n){if(!allDone())return{n:"Seed "+n,ok:false};
   var r=overall()[n-1];return{n:nm(r.id),ok:true,id:r.id,s:n}}
- var d=dv(ref.win||ref.lose),A=side(d.a),B=side(d.b),r2=parse(S.ko[d.id]);
+ var d=dv(ref.win||ref.lose),A=side(d.a),B=side(d.b),r2=pk(d.id);
  if(A.ok&&B.ok&&r2.done){var wa=r2.win==="a";return ref.win?(wa?A:B):(wa?B:A)}
  return{n:(ref.win?"Winner":"Loser")+" of "+d.d+" "+d.s,ok:false}}
-function dDone(d){var a=side(d.a),b=side(d.b);return a.ok&&b.ok&&parse(S.ko[d.id]).done}
+function dDone(d){var a=side(d.a),b=side(d.b);return a.ok&&b.ok&&pk(d.id).done}
 function nDivDone(){return divs().filter(dDone).length}
 var RR={sv:{from:8,to:11,m:["sr1","sr2","sr3"],p:"s:"}};
 function rrRows(k){var i=RR[k];if(!allDone()||(k==="bz"&&S.players.length<14))return null;
@@ -445,14 +450,14 @@ function rrRows(k){var i=RR[k];if(!allDone()||(k==="bz"&&S.players.length<14))re
 function rrDone(k){return allDone()&&(k!=="bz"||S.players.length>=14)&&RR[k].m.some(dv)&&RR[k].m.filter(dv).every(function(id){return dDone(dv(id))})}
 
 /* ---------- shared view pieces ---------- */
-function matchRow(id,a,b,sc,o){o=o||{};var r=parse(sc),ready=o.ready!==false,bl=!!o.blank;
+function matchRow(id,a,b,sc,o){o=o||{};var r=parse(sc,isFinal(id)),ready=o.ready!==false,bl=!!o.blank;
  var st=bl?"no match":!ready?"waiting":r.bad?"check score":r.done?"final":r.live?"live":"upcoming";
  var cls=bl||!ready?"":r.done?"done":r.live?"live":"";
  return'<div class="m">'+(o.court||o.tag?'<div class="meta">'+(o.court?'<span class="crt">'+esc(o.court)+'</span>':'')+(o.tag?'<span>'+esc(o.tag)+'</span>':'')+'</div>':'')+
  '<div><span class="pl'+(r.win==="a"?' w':'')+'">'+esc(a)+(o.ac?'<small>'+o.ac+'</small>':'')+'</span><span class="vs">vs</span><span class="pl'+(r.win==="b"?' w':'')+'">'+esc(b)+(o.bc?'<small>'+o.bc+'</small>':'')+'</span></div>'+
  '<span class="b '+cls+'">'+st+'</span>'+
  (ready&&!bl&&(r.done||r.live)?'<div class="sets"><span class="set">'+r.a+'–'+r.b+(r.tb?'<sup>('+esc(r.tb)+')</sup>':'')+'</span></div>':'')+
- (admin&&ready&&!bl?'<input type="text" data-id="'+id+'" value="'+esc(sc||"")+'" placeholder="Score, e.g. 6-4"'+(r.bad?' class="bad"':'')+' aria-label="Score">':'')+'</div>'}
+ (admin&&ready&&!bl?'<input type="text" data-id="'+id+'" value="'+esc(sc||"")+'" placeholder="Score, e.g. '+(isFinal(id)?'10-7':'6-4')+'"'+(r.bad?' class="bad"':'')+' aria-label="Score">':'')+'</div>'}
 function formDots(r){var f=r.form.slice(-5).map(function(x){return'<i class="'+(x==="L"?'l':'')+'" title="'+(x==="W"?'Won':'Lost')+'"></i>'}).join("");return f?'<span class="frm">'+f+'</span>':''}
 function tiePanel(rows,pfx,done){if(!done)return"";var t=rows.filter(function(r){return r.unres});if(!t.length)return"";
  var names=t.map(function(r){return esc(nm(r.id))}).join(", ");
@@ -505,7 +510,7 @@ function dRow(d,full){var a=side(d.a),b=side(d.b);if(who&&a.id!==who&&b.id!==who
  return matchRow("ko:"+d.id,a.n,b.n,S.ko[d.id],{court:full?"Wave "+wv+", Court "+d.c:"Court "+d.c,tag:full?d.d+" "+d.t.toLowerCase():"Wave "+wv,ready:a.ok&&b.ok,ac:a.s?"#"+a.s:"",bc:b.s?"#"+b.s:""})}
 function champCard(label,name,lines){return'<div class="card champ"><svg class="bow" viewBox="0 0 64 40" aria-hidden="true"><use href="#bw"/></svg><h2>'+label+' champion</h2><div class="n">'+esc(name)+'</div>'+lines.map(function(x){return'<div class="note">'+esc(x)+'</div>'}).join("")+'</div>'}
 function champs(){var out="";
- [["plf","plsf1","plsf2","Platinum"],["gf","gsf1","gsf2","Gold"],["slf","ssf1","ssf2","Silver"],["brf",null,null,"Bronze"]].forEach(function(x){var f=dv(x[0]);if(!f)return;var a=side(f.a),b=side(f.b),r=parse(S.ko[f.id]);if(!(a.ok&&b.ok&&r.done))return;
+ [["plf","plsf1","plsf2","Platinum"],["gf","gsf1","gsf2","Gold"],["slf","ssf1","ssf2","Silver"],["brf",null,null,"Bronze"]].forEach(function(x){var f=dv(x[0]);if(!f)return;var a=side(f.a),b=side(f.b),r=pk(f.id);if(!(a.ok&&b.ok&&r.done))return;
   var w=r.win==="a"?a:b,l=r.win==="a"?b:a,ls=["Runner-up: "+l.n];
   if(x[1]){var s1=side({lose:x[1]}),s2=side({lose:x[2]});if(s1.ok&&s2.ok)ls.push("Semi-finalists: "+s1.n+" and "+s2.n)}
   out+=champCard(x[3],w.n,ls)});
@@ -517,7 +522,7 @@ function vDivs(){if(!S.groups.length)return empty();
  if(!done)h+='<div class="card note" style="margin-top:12px">The divisions are set once all '+liveMs().length+' group matches are finished ('+nGroupDone()+' done so far). Until then the slots show seed numbers.</div>';
  h+=champs();
  h+='<div class="seg" style="margin-top:12px"><button data-sv="div" class="'+(satView==="div"?'on':'')+'">By division</button><button data-sv="wave" class="'+(satView==="wave"?'on':'')+'">By wave</button></div>';
- if(admin)h+='<div class="note" style="margin-bottom:10px">Scores work the same as the group stage: <b>6-4</b>, or <b>7-6</b> for a tiebreak.</div>';
+ if(admin)h+='<div class="note" style="margin-bottom:10px">Scores work the same as the group stage: <b>6-4</b>, or <b>7-6</b> for a tiebreak. <b>Finals are first to 10 games</b>, like <b>10-7</b>.</div>';
  h+=whoCard();
  if(satView==="wave"){var s="",any=false;
   for(var w=1;w<=maxW;w++){var rows=D.filter(function(d){return d.w===w}).sort(function(a,b){return a.c-b.c}).map(function(d){return dRow(d,true)}).join("");if(!rows)continue;s+='<h3 style="'+(any?'':'margin-top:0')+'">Wave '+(gw+w)+'</h3>'+rows;any=true}
@@ -569,7 +574,7 @@ function wtable(widths,head,rows){var bd=function(n){return'<w:'+n+' w:val="sing
  rows.map(function(r,ri){return'<w:tr><w:trPr><w:cantSplit/></w:trPr>'+r.map(function(c,i){return wcell(c,widths[i],i===0?"FDE3EC":(ri%2?"FFF8FB":""))}).join("")+'</w:tr>'}).join("")+'</w:tbl>'}
 function exportDoc(){if(!S.groups.length)return;
  var DC={pl:"6F63B8",gd:"A87400",sv:"707987",bz:"9A5B2A"},h2=function(t,pb){return wp(t,{b:1,sz:30,color:"C2185B",before:pb?0:320,after:100,keep:1,pb:pb})},B=[],gw=GW(),fw=FW(),N=nDiv(),D=divs(),gn=gNames();
- var score=function(sc){var r=parse(sc);return r.done||r.live?[{t:r.a+"–"+r.b+(r.tb?" ("+r.tb+")":"")+(r.live?" (in progress)":""),b:1,color:"D6336C"}]:[]};
+ var score=function(sc,to10){var r=parse(sc,to10);return r.done||r.live?[{t:r.a+"–"+r.b+(r.tb?" ("+r.tb+")":"")+(r.live?" (in progress)":""),b:1,color:"D6336C"}]:[]};
  B.push(wp("Tennis Tournament",{b:1,sz:48,color:"C2185B",after:40}));
  B.push(wp("Groups and fixtures. One set to 6 games, three courts.",{sz:22,color:"86566D",after:120}));
  B.push(h2("Groups"));
@@ -586,11 +591,11 @@ function exportDoc(){if(!S.groups.length)return;
  B.push(gtab(1,fw));
  if(gw>fw){B.push(h2(D2()+": group stage (continued)",true));B.push(gtab(fw+1,gw))}
  B.push(h2(D2()+": divisions",gw>fw?false:true));
- B.push(wp("All "+N+" players are ranked after the group stage by win percentage, then average games difference per match, then average games won per match. Seeds 1 to 4 play Platinum and 5 to 8 play Gold, each with semi-finals and a final. "+(bigDraw()?"Seeds 9 to 12 play Silver (semi-finals and a final)"+(dv("brf")?" and seeds 13 and 14 play a single Bronze final.":N===13?". Seeds 12 and 13 play off for the last Silver semi-final place.":"."):"Seeds 9 to "+N+" play Silver, a round robin.")+((S.away||[]).length?" Not playing the divisions, placed at the bottom: "+awayNames()+".":""),{sz:20,color:"86566D",after:100}));
+ B.push(wp("All "+N+" players are ranked after the group stage by win percentage, then average games difference per match, then average games won per match. Seeds 1 to 4 play Platinum and 5 to 8 play Gold, each with semi-finals and a final. "+(bigDraw()?"Seeds 9 to 12 play Silver (semi-finals and a final)"+(dv("brf")?" and seeds 13 and 14 play a single Bronze final.":N===13?". Seeds 12 and 13 play off for the last Silver semi-final place.":"."):"Seeds 9 to "+N+" play Silver, a round robin.")+" Finals are first to 10 games."+((S.away||[]).length?" Not playing the divisions, placed at the bottom: "+awayNames()+".":""),{sz:20,color:"86566D",after:100}));
  var maxW=Math.max.apply(null,D.map(function(d){return d.w})),sa=[];
  for(var w=1;w<=maxW;w++){var row=[[{t:"Wave "+(gw+w),b:1}]];
   [1,2,3].forEach(function(c){var d=D.find(function(x){return x.w===w&&x.c===c});
-   row.push(d?[{t:d.d+" "+d.t.toLowerCase(),b:true,sz:17,color:DC[d.k]},{t:side(d.a).n+" vs "+side(d.b).n,b:1}].concat(score(S.ko[d.id])):[{t:"–"}])});sa.push(row)}
+   row.push(d?[{t:d.d+" "+d.t.toLowerCase(),b:true,sz:17,color:DC[d.k]},{t:side(d.a).n+" vs "+side(d.b).n,b:1}].concat(score(S.ko[d.id],isFinal(d.id))):[{t:"–"}])});sa.push(row)}
  B.push(wtable([1300,2780,2780,2780],["","Court 1","Court 2","Court 3"],sa));
  B.push(wp("Division slots show seed numbers until the group stage is finished, then the players’ names.",{sz:18,color:"86566D",before:120}));
  var body=B.join("")+'<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1134" w:right="1134" w:bottom="1134" w:left="1134" w:header="567" w:footer="567" w:gutter="0"/></w:sectPr>';
